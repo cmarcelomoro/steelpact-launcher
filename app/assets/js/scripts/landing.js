@@ -30,6 +30,7 @@ const {
 // Internal Requirements
 const DiscordWrapper          = require('./assets/js/discordwrapper')
 const DistroMirror            = require('./assets/js/distromirror')
+const CustomInstanceManager   = require('./assets/js/custominstancemanager')
 const ProcessBuilder          = require('./assets/js/processbuilder')
 
 // Launch Elements
@@ -243,16 +244,21 @@ const refreshServerStatus = async (fade = false) => {
     let pLabel = Lang.queryJS('landing.serverStatus.server')
     let pVal = Lang.queryJS('landing.serverStatus.offline')
 
-    try {
-
-        const servStat = await getServerStatus(47, serv.hostname, serv.port)
-        console.log(servStat)
-        pLabel = Lang.queryJS('landing.serverStatus.players')
-        pVal = servStat.players.online + '/' + servStat.players.max
-
-    } catch (err) {
-        loggerLanding.warn('Unable to refresh server status, assuming offline.')
-        loggerLanding.debug(err)
+    if(serv == null){
+        pVal = Lang.queryJS('landing.selectedServer.noSelection')
+    } else if(serv.rawServer.customInstance || !serv.hostname){
+        pLabel = Lang.queryJS('landing.serverStatus.customInstance')
+        pVal = Lang.queryJS('landing.serverStatus.localReady')
+    } else {
+        try {
+            const servStat = await getServerStatus(47, serv.hostname, serv.port)
+            console.log(servStat)
+            pLabel = Lang.queryJS('landing.serverStatus.players')
+            pVal = servStat.players.online + '/' + servStat.players.max
+        } catch (err) {
+            loggerLanding.warn('Unable to refresh server status, assuming offline.')
+            loggerLanding.debug(err)
+        }
     }
     if(fade){
         $('#server_status_wrapper').fadeOut(250, () => {
@@ -468,10 +474,18 @@ async function dlAsync(login = true) {
 
     const serv = distro.getServerById(ConfigManager.getSelectedServer())
 
-    try {
-        DistroMirror.syncServerMirror(serv, ConfigManager.getInstanceDirectory())
-    } catch (err) {
-        loggerLaunchSuite.warn('Failed pre-validation distro mirror sync:', err)
+    if(serv != null && serv.rawServer.customInstance){
+        try {
+            CustomInstanceManager.ensureCustomInstanceFolder(ConfigManager.getInstanceDirectory(), serv.rawServer.id)
+        } catch (err) {
+            loggerLaunchSuite.warn('Failed ensuring custom instance folder:', err)
+        }
+    } else {
+        try {
+            DistroMirror.syncServerMirror(serv, ConfigManager.getInstanceDirectory())
+        } catch (err) {
+            loggerLaunchSuite.warn('Failed pre-validation distro mirror sync:', err)
+        }
     }
 
     if(login) {
@@ -544,10 +558,12 @@ async function dlAsync(login = true) {
 
     fullRepairModule.destroyReceiver()
 
-    try {
-        DistroMirror.syncServerMirror(serv, ConfigManager.getInstanceDirectory())
-    } catch (err) {
-        loggerLaunchSuite.warn('Failed post-repair distro mirror sync:', err)
+    if(serv != null && !serv.rawServer.customInstance){
+        try {
+            DistroMirror.syncServerMirror(serv, ConfigManager.getInstanceDirectory())
+        } catch (err) {
+            loggerLaunchSuite.warn('Failed post-repair distro mirror sync:', err)
+        }
     }
 
     setLaunchDetails(Lang.queryJS('landing.dlAsync.preparingToLaunch'))

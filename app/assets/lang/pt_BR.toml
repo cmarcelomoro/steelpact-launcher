@@ -42,9 +42,18 @@ loginWithOffline = "Jogar Offline (Não-Original)"
 cancelButton = "Cancelar"
 
 [ejs.overlay]
-serverSelectHeader = "Servidores Disponíveis"
+serverSelectHeader = "Servidores e Instâncias"
+serverSelectCreate = "+ Nova Instância Vazia"
 serverSelectConfirm = "Selecionar"
 serverSelectCancel = "Cancelar"
+createInstanceHeader = "Criar Instância Customizada"
+createInstanceDesc = "Cria uma instância Forge vazia (0 mods) para você adicionar seus próprios mods."
+createInstanceNameLabel = "Nome da Instância *"
+createInstanceNamePlaceholder = "Ex: Meu Modpack"
+createInstanceDescLabel = "Descrição (opcional)"
+createInstanceDescPlaceholder = "Instância pessoal vazia"
+createInstanceSubmit = "Criar Instância"
+createInstanceCancel = "Voltar"
 accountSelectHeader = "Selecionar uma Conta"
 accountSelectConfirm = "Selecionar"
 accountSelectCancel = "Cancelar"
@@ -177,6 +186,8 @@ loading = "Carregando.."
 server = "SERVIDOR"
 offline = "OFFLINE"
 players = "JOGADORES"
+customInstance = "INSTÂNCIA"
+localReady = "CUSTOM"
 
 [js.landing.systemScan]
 checking = "Verificando sistema.."
@@ -219,6 +230,15 @@ joined = "Jogando no SteelPact!"
 
 [js.overlay]
 dismiss = "Fechar"
+
+[js.overlay.customInstance]
+nameRequired = "* Informe um nome para a instância."
+emptyDescription = "Instância customizada vazia (adicione seus mods)"
+openFolderTitle = "Abrir pasta da instância"
+deleteTitle = "Excluir Instância"
+deleteDesc = "Tem certeza que deseja excluir a instância <strong>{name}</strong> e todos os arquivos dela? A instância padrão do SteelPact não será afetada."
+deleteConfirm = "Excluir"
+deleteCancel = "Cancelar"
 
 [js.settings.fileSelectors]
 executables = "Executáveis"
@@ -263,6 +283,7 @@ okButton = "OK"
 
 [js.settings.serverListing]
 mainServer = "Servidor Principal"
+customInstance = "Custom"
 
 [js.settings.java]
 selectedJava = "Selecionado: Java {version} ({vendor})"

@@ -7,9 +7,31 @@
             </div>
         </div>
         <div id="serverSelectActions">
+            <button id="serverSelectCreate" type="button"><%- lang('overlay.serverSelectCreate') %></button>
             <button id="serverSelectConfirm" class="overlayKeybindEnter" type="submit"><%- lang('overlay.serverSelectConfirm') %></button>
             <div id="serverSelectCancelWrapper">
                 <button id="serverSelectCancel" class="overlayKeybindEsc"><%- lang('overlay.serverSelectCancel') %></button>
+            </div>
+        </div>
+    </div>
+    <div id="createInstanceContent" style="display: none;">
+        <span id="createInstanceHeader"><%- lang('overlay.createInstanceHeader') %></span>
+        <span id="createInstanceSubheader"><%- lang('overlay.createInstanceDesc') %></span>
+        <div id="createInstanceForm">
+            <div class="createInstanceField">
+                <label class="createInstanceLabel" for="createInstanceName"><%- lang('overlay.createInstanceNameLabel') %></label>
+                <input id="createInstanceName" class="createInstanceInput" type="text" maxlength="40" placeholder="<%- lang('overlay.createInstanceNamePlaceholder') %>">
+                <span id="createInstanceNameError" class="createInstanceError"></span>
+            </div>
+            <div class="createInstanceField">
+                <label class="createInstanceLabel" for="createInstanceDescription"><%- lang('overlay.createInstanceDescLabel') %></label>
+                <input id="createInstanceDescription" class="createInstanceInput" type="text" maxlength="90" placeholder="<%- lang('overlay.createInstanceDescPlaceholder') %>">
+            </div>
+        </div>
+        <div id="createInstanceActions">
+            <button id="createInstanceSubmit" class="overlayKeybindEnter" type="button"><%- lang('overlay.createInstanceSubmit') %></button>
+            <div id="createInstanceCancelWrapper">
+                <button id="createInstanceCancel" class="overlayKeybindEsc" type="button"><%- lang('overlay.createInstanceCancel') %></button>
             </div>
         </div>
     </div>

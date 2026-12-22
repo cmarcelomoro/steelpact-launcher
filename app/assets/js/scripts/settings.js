@@ -762,9 +762,11 @@ async function resolveModsForUI(){
     const serv = ConfigManager.getSelectedServer()
 
     const distro = await DistroAPI.getDistribution()
+    const servObj = distro.getServerById(serv)
     const servConf = ConfigManager.getModConfiguration(serv)
+    const modsMap = (servConf && servConf.mods) ? servConf.mods : {}
 
-    const modStr = parseModulesForUI(distro.getServerById(serv).modules, false, servConf.mods)
+    const modStr = servObj ? parseModulesForUI(servObj.modules, false, modsMap) : { reqMods: '', optMods: '' }
 
     document.getElementById('settingsReqModsContent').innerHTML = modStr.reqMods
     document.getElementById('settingsOptModsContent').innerHTML = modStr.optMods
@@ -875,6 +877,9 @@ function bindModsToggleSwitch(){
 function saveModConfiguration(){
     const serv = ConfigManager.getSelectedServer()
     const modConf = ConfigManager.getModConfiguration(serv)
+    if(modConf == null || modConf.mods == null){
+        return
+    }
     modConf.mods = _saveModConfiguration(modConf.mods)
     ConfigManager.setModConfiguration(serv, modConf)
 }
@@ -1141,16 +1146,23 @@ function bindShaderpackButton() {
  */
 async function loadSelectedServerOnModsTab(){
     const serv = (await DistroAPI.getDistribution()).getServerById(ConfigManager.getSelectedServer())
+    if(!serv){
+        return
+    }
+    const safeName = typeof escapeInstanceHtml === 'function' ? escapeInstanceHtml(serv.rawServer.name) : serv.rawServer.name
+    const safeDesc = typeof escapeInstanceHtml === 'function' ? escapeInstanceHtml(serv.rawServer.description) : serv.rawServer.description
 
     for(const el of document.getElementsByClassName('settingsSelServContent')) {
         el.innerHTML = `
             <img class="serverListingImg" src="${serv.rawServer.icon}"/>
             <div class="serverListingDetails">
-                <span class="serverListingName">${serv.rawServer.name}</span>
-                <span class="serverListingDescription">${serv.rawServer.description}</span>
+                <span class="serverListingName">${safeName}</span>
+                <span class="serverListingDescription">${safeDesc}</span>
                 <div class="serverListingInfo">
                     <div class="serverListingVersion">${serv.rawServer.minecraftVersion}</div>
-                    <div class="serverListingRevision">${serv.rawServer.version}</div>
+                    ${serv.rawServer.customInstance
+                        ? `<div class="serverListingCustomBadge">${Lang.queryJS('settings.serverListing.customInstance')}</div>`
+                        : `<div class="serverListingRevision">${serv.rawServer.version}</div>`}
                     ${serv.rawServer.mainServer ? `<div class="serverListingStarWrapper">
                         <svg id="Layer_1" viewBox="0 0 107.45 104.74" width="20px" height="20px">
                             <defs>

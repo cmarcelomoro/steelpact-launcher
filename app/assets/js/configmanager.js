@@ -116,7 +116,8 @@ const DEFAULT_CONFIG = {
     selectedAccount: null,
     authenticationDatabase: {},
     modConfigurations: [],
-    javaConfig: {}
+    javaConfig: {},
+    customInstances: []
 }
 
 let config = null
@@ -808,4 +809,77 @@ exports.getAllowPrerelease = function (def = false) {
  */
 exports.setAllowPrerelease = function (allowPrerelease) {
     config.settings.launcher.allowPrerelease = allowPrerelease
+}
+
+// Custom Instances
+
+/**
+ * Retrieve all user-created custom instances.
+ *
+ * @returns {Array.<Object>} Custom instance definitions.
+ */
+exports.getCustomInstances = function () {
+    if (!Array.isArray(config.customInstances)) {
+        config.customInstances = []
+    }
+    return config.customInstances
+}
+
+/**
+ * Find a user-created custom instance by ID.
+ *
+ * @param {string} id Instance ID.
+ * @returns {Object|null} Instance definition or null if not found.
+ */
+exports.getCustomInstance = function (id) {
+    return exports.getCustomInstances().find(ci => ci && ci.id === id) || null
+}
+
+/**
+ * Add a new custom instance definition to config.
+ *
+ * @param {Object} entry Custom instance metadata.
+ * @returns {Object} The stored entry.
+ */
+exports.addCustomInstance = function (entry) {
+    if (!Array.isArray(config.customInstances)) {
+        config.customInstances = []
+    }
+    const stored = {
+        id: entry.id,
+        name: (entry.name || entry.id).trim(),
+        description: typeof entry.description === 'string' ? entry.description.trim() : '',
+        icon: entry.icon || 'assets/images/SealCircle.png',
+        minecraftVersion: entry.minecraftVersion || '1.20.1',
+        createdAt: entry.createdAt || Date.now()
+    }
+    config.customInstances.push(stored)
+    return stored
+}
+
+/**
+ * Remove a custom instance definition and associated per-instance configs.
+ *
+ * @param {string} id Instance ID.
+ * @returns {boolean} True if an instance was removed.
+ */
+exports.removeCustomInstance = function (id) {
+    if (!Array.isArray(config.customInstances)) {
+        return false
+    }
+    const prevLen = config.customInstances.length
+    config.customInstances = config.customInstances.filter(ci => ci && ci.id !== id)
+    if (config.customInstances.length === prevLen) {
+        return false
+    }
+    if (config.javaConfig && config.javaConfig[id] != null) {
+        delete config.javaConfig[id]
+    }
+    if (Array.isArray(config.modConfigurations)) {
+        config.modConfigurations = config.modConfigurations.filter(mc => mc && mc.id !== id)
+    }
+    if (config.selectedServer === id) {
+        config.selectedServer = null
+    }
+    return true
 }

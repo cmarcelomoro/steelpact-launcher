@@ -3881,7 +3881,8 @@ input:checked + .toggleSwitchSlider:before {
 
 /* Server selection cancel button styles. */
 #serverSelectCancel,
-#accountSelectCancel {
+#accountSelectCancel,
+#createInstanceCancel {
     font-weight: bold;
     font-size: 10px;
     text-decoration: none;
@@ -3896,12 +3897,195 @@ input:checked + .toggleSwitchSlider:before {
 #serverSelectCancel:hover,
 #serverSelectCancel:focus,
 #accountSelectCancel:hover,
-#accountSelectCancel:focus {
+#accountSelectCancel:focus,
+#createInstanceCancel:hover,
+#createInstanceCancel:focus {
     color: rgba(255, 255, 255, 0.75);
 }
 #serverSelectCancel:active,
-#accountSelectCancel:active {
+#accountSelectCancel:active,
+#createInstanceCancel:active {
     color: rgba(165, 165, 165, 0.75);
+}
+
+/* Custom Instance badge, action buttons & create modal */
+.serverListingCustomBadge {
+    font-size: 9px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: #ffd670;
+    background: rgba(180, 130, 30, 0.35);
+    border: 1px solid rgba(255, 214, 112, 0.45);
+    border-radius: 2px;
+    line-height: 10px;
+    height: 12px;
+    display: flex;
+    align-items: center;
+    padding: 0px 4px;
+    margin-left: 5px;
+}
+
+.serverListingActions {
+    margin-left: auto;
+    margin-right: 8px;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.serverListingActionBtn {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: rgba(255, 255, 255, 0.85);
+    border-radius: 2px;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.serverListingActionBtn:hover,
+.serverListingActionBtn:focus {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: #ffffff;
+    outline: none;
+}
+
+.serverListingDeleteBtn:hover,
+.serverListingDeleteBtn:focus {
+    background: rgba(200, 50, 50, 0.55);
+    border-color: #ff7070;
+}
+
+#serverSelectCreate {
+    background: rgba(31, 140, 11, 0.25);
+    border: 1px solid rgba(105, 220, 85, 0.7);
+    color: #e8ffe4;
+    font-family: 'Avenir Medium';
+    font-weight: bold;
+    font-size: 11px;
+    border-radius: 2px;
+    padding: 4px 12px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+#serverSelectCreate:hover,
+#serverSelectCreate:focus {
+    background: rgba(31, 140, 11, 0.55);
+    box-shadow: 0px 0px 8px 0px rgba(105, 220, 85, 0.45);
+    outline: none;
+}
+
+#createInstanceContent {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 360px;
+    padding: 20px 24px;
+    background: rgba(12, 16, 22, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+}
+
+#createInstanceHeader {
+    font-family: 'Avenir Medium';
+    font-size: 20px;
+    font-weight: bold;
+    color: #fff;
+    margin-bottom: 6px;
+}
+
+#createInstanceSubheader {
+    font-size: 11px;
+    color: rgba(215, 222, 232, 0.82);
+    text-align: center;
+    margin-bottom: 18px;
+    line-height: 15px;
+}
+
+#createInstanceForm {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.createInstanceField {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.createInstanceLabel {
+    font-size: 11px;
+    font-weight: bold;
+    color: #e2e8f0;
+    margin-bottom: 4px;
+}
+
+.createInstanceInput {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 2px;
+    color: #fff;
+    font-family: 'Avenir Medium';
+    font-size: 12px;
+    transition: 0.2s ease;
+}
+
+.createInstanceInput:focus {
+    outline: none;
+    border-color: #fff;
+    box-shadow: 0px 0px 6px rgba(255, 255, 255, 0.25);
+}
+
+.createInstanceError {
+    font-size: 10px;
+    color: #ff6b6b;
+    min-height: 13px;
+    margin-top: 3px;
+}
+
+#createInstanceActions {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    margin-top: 18px;
+}
+
+#createInstanceSubmit {
+    background: none;
+    border: 1px solid #ffffff;
+    color: white;
+    font-family: 'Avenir Medium';
+    font-weight: bold;
+    border-radius: 2px;
+    padding: 4px 16px;
+    cursor: pointer;
+    transition: 0.25s ease;
+    min-height: 24px;
+}
+
+#createInstanceSubmit:hover,
+#createInstanceSubmit:focus {
+    box-shadow: 0px 0px 10px 0px #fff;
+    outline: none;
+}
+
+#createInstanceCancelWrapper {
+    margin-top: 4px;
 }
 
 /*******************************************************************************

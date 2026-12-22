@@ -3,8 +3,9 @@ const fs             = require('fs-extra')
 const os             = require('os')
 const path           = require('path')
 
-const ConfigManager  = require('./configmanager')
-const DistroMirror   = require('./distromirror')
+const ConfigManager         = require('./configmanager')
+const CustomInstanceManager = require('./custominstancemanager')
+const DistroMirror          = require('./distromirror')
 const { DistroAPI }  = require('./distromanager')
 const LangLoader     = require('./langloader')
 const { LoggerUtil } = require('helios-core')
@@ -32,18 +33,44 @@ LangLoader.setupLanguage()
  */
 function onDistroLoad(data){
     if(data != null){
-        
+        const mainServ = data.getMainServer()
+        const instanceDir = ConfigManager.getInstanceDirectory()
+
+        // Always ensure the official SteelPact instance folder exists and stays mirrored.
+        if(mainServ != null){
+            try {
+                fs.ensureDirSync(path.join(instanceDir, mainServ.rawServer.id))
+                DistroMirror.syncServerMirror(mainServ, instanceDir)
+            } catch (err) {
+                logger.warn('Failed initial official distro mirror sync on startup:', err)
+            }
+        }
+
         // Resolve the selected server if its value has yet to be set.
         if(ConfigManager.getSelectedServer() == null || data.getServerById(ConfigManager.getSelectedServer()) == null){
             logger.info('Determining default selected server..')
-            ConfigManager.setSelectedServer(data.getMainServer().rawServer.id)
-            ConfigManager.save()
+            if(mainServ != null){
+                ConfigManager.setSelectedServer(mainServ.rawServer.id)
+                ConfigManager.save()
+            }
         }
+
+        // Ensure every user-created custom instance has its own folder and empty mods dir.
+        for(const customInst of ConfigManager.getCustomInstances()){
+            try {
+                CustomInstanceManager.ensureCustomInstanceFolder(instanceDir, customInst.id)
+            } catch (err) {
+                logger.warn(`Failed ensuring custom instance folder for ${customInst.id}:`, err)
+            }
+        }
+
         try {
             const selectedServ = data.getServerById(ConfigManager.getSelectedServer())
-            DistroMirror.syncServerMirror(selectedServ, ConfigManager.getInstanceDirectory())
+            if(selectedServ != null && mainServ != null && selectedServ.rawServer.id !== mainServ.rawServer.id && !selectedServ.rawServer.customInstance){
+                DistroMirror.syncServerMirror(selectedServ, instanceDir)
+            }
         } catch (err) {
-            logger.warn('Failed initial distro mirror sync on startup:', err)
+            logger.warn('Failed selected server distro mirror sync on startup:', err)
         }
     }
     ipcRenderer.send('distributionIndexDone', data != null)

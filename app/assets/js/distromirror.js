@@ -1,6 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 const { LoggerUtil } = require('helios-core')
+const CustomInstanceManager = require('./custominstancemanager')
 
 const logger = LoggerUtil.getLogger('DistroMirror')
 const IS_WINDOWS = process.platform === 'win32'
@@ -55,7 +56,15 @@ function collectDistroManagedFiles(server, instanceDir) {
  * @returns {{ removed: string[], kept: number }} Summary of removed and kept files
  */
 function syncServerMirror(server, instanceDir, managedFolders = ['mods', 'Flan']) {
-    if (!server || !server.rawServer || !Array.isArray(server.modules) || server.modules.length === 0) {
+    if (!server || !server.rawServer) {
+        logger.warn('[DistroMirror] Skipping mirror sync: invalid server object.')
+        return { removed: [], kept: 0 }
+    }
+    if (server.rawServer.customInstance === true || CustomInstanceManager.isCustomInstanceId(server.rawServer.id)) {
+        logger.info(`[DistroMirror] Skipping mirror sync for custom instance: ${server.rawServer.id}`)
+        return { removed: [], kept: 0 }
+    }
+    if (!Array.isArray(server.modules) || server.modules.length === 0) {
         logger.warn('[DistroMirror] Skipping mirror sync: invalid or empty server module list.')
         return { removed: [], kept: 0 }
     }

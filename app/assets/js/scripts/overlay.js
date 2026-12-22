@@ -171,6 +171,18 @@ function setDismissHandler(handler){
 
 /* Server Select View */
 
+const { shell: overlayShell } = require('electron')
+const CustomInstanceManagerOverlay = require('./assets/js/custominstancemanager')
+
+function escapeInstanceHtml(str){
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+}
+
 document.getElementById('serverSelectConfirm').addEventListener('click', async () => {
     const listings = document.getElementsByClassName('serverListing')
     for(let i=0; i<listings.length; i++){
@@ -184,10 +196,67 @@ document.getElementById('serverSelectConfirm').addEventListener('click', async (
     }
     // None are selected? Not possible right? Meh, handle it.
     if(listings.length > 0){
-        const serv = (await DistroAPI.getDistribution()).getServerById(listings[i].getAttribute('servid'))
+        const serv = (await DistroAPI.getDistribution()).getServerById(listings[0].getAttribute('servid'))
         updateSelectedServer(serv)
+        refreshServerStatus(true)
         toggleOverlay(false)
     }
+})
+
+document.getElementById('serverSelectCreate').addEventListener('click', () => {
+    document.getElementById('createInstanceName').value = ''
+    document.getElementById('createInstanceDescription').value = ''
+    document.getElementById('createInstanceNameError').textContent = ''
+    toggleOverlay(true, true, 'createInstanceContent')
+    setTimeout(() => {
+        document.getElementById('createInstanceName').focus()
+    }, 260)
+})
+
+document.getElementById('createInstanceCancel').addEventListener('click', async () => {
+    await toggleServerSelection(true)
+})
+
+document.getElementById('createInstanceSubmit').addEventListener('click', async () => {
+    const nameInput = document.getElementById('createInstanceName')
+    const descInput = document.getElementById('createInstanceDescription')
+    const errEl = document.getElementById('createInstanceNameError')
+
+    const name = nameInput.value.trim()
+    if(!name){
+        errEl.textContent = Lang.queryJS('overlay.customInstance.nameRequired')
+        nameInput.focus()
+        return
+    }
+    errEl.textContent = ''
+
+    const currentDistro = await DistroAPI.getDistribution()
+    const mainServ = currentDistro.getMainServer()
+    const existingIds = currentDistro.servers.map(s => s.rawServer.id)
+        .concat(ConfigManager.getCustomInstances().map(ci => ci.id))
+    const newId = CustomInstanceManagerOverlay.generateInstanceId(name, existingIds)
+    const mcVersion = mainServ ? mainServ.rawServer.minecraftVersion : '1.20.1'
+
+    CustomInstanceManagerOverlay.ensureCustomInstanceFolder(ConfigManager.getInstanceDirectory(), newId)
+    ConfigManager.addCustomInstance({
+        id: newId,
+        name,
+        description: descInput.value.trim(),
+        icon: CustomInstanceManagerOverlay.DEFAULT_ICON,
+        minecraftVersion: mcVersion
+    })
+    ConfigManager.save()
+
+    const refreshedDistro = await DistroAPI.rebuildWithCustomInstances()
+    syncModConfigurations(refreshedDistro)
+    ensureJavaSettings(refreshedDistro)
+
+    const newServer = refreshedDistro.getServerById(newId)
+    if(newServer){
+        updateSelectedServer(newServer)
+        refreshServerStatus(true)
+    }
+    toggleOverlay(false)
 })
 
 document.getElementById('accountSelectConfirm').addEventListener('click', async () => {
@@ -233,6 +302,9 @@ function setServerListingHandlers(){
     const listings = Array.from(document.getElementsByClassName('serverListing'))
     listings.map((val) => {
         val.onclick = e => {
+            if(e.target.closest('.serverListingActionBtn')){
+                return
+            }
             if(val.hasAttribute('selected')){
                 return
             }
@@ -244,6 +316,52 @@ function setServerListingHandlers(){
             }
             val.setAttribute('selected', '')
             document.activeElement.blur()
+        }
+    })
+
+    const actionBtns = Array.from(document.getElementsByClassName('serverListingActionBtn'))
+    actionBtns.forEach(btn => {
+        btn.onclick = async e => {
+            e.stopPropagation()
+            const action = btn.getAttribute('data-action')
+            const instId = btn.getAttribute('data-inst-id')
+            if(!instId || !CustomInstanceManagerOverlay.isCustomInstanceId(instId)){
+                return
+            }
+            if(action === 'open'){
+                const dir = CustomInstanceManagerOverlay.ensureCustomInstanceFolder(ConfigManager.getInstanceDirectory(), instId)
+                if(dir){
+                    overlayShell.openPath(dir)
+                }
+            } else if(action === 'delete'){
+                const inst = ConfigManager.getCustomInstance(instId)
+                const safeLabel = escapeInstanceHtml(inst ? inst.name : instId)
+                setOverlayContent(
+                    Lang.queryJS('overlay.customInstance.deleteTitle'),
+                    Lang.queryJS('overlay.customInstance.deleteDesc', { name: safeLabel }),
+                    Lang.queryJS('overlay.customInstance.deleteConfirm'),
+                    Lang.queryJS('overlay.customInstance.deleteCancel')
+                )
+                setOverlayHandler(async () => {
+                    ConfigManager.removeCustomInstance(instId)
+                    ConfigManager.save()
+                    CustomInstanceManagerOverlay.deleteCustomInstanceFolder(ConfigManager.getInstanceDirectory(), instId)
+                    const refreshedDistro = await DistroAPI.rebuildWithCustomInstances()
+                    syncModConfigurations(refreshedDistro)
+                    ensureJavaSettings(refreshedDistro)
+                    const curSel = ConfigManager.getSelectedServer()
+                    if(curSel == null || refreshedDistro.getServerById(curSel) == null){
+                        const mainServ = refreshedDistro.getMainServer()
+                        updateSelectedServer(mainServ)
+                        refreshServerStatus(true)
+                    }
+                    await toggleServerSelection(true)
+                })
+                setDismissHandler(async () => {
+                    await toggleServerSelection(true)
+                })
+                toggleOverlay(true, true, 'overlayContent')
+            }
         }
     })
 }
@@ -273,14 +391,19 @@ async function populateServerListings(){
     const servers = distro.servers
     let htmlString = ''
     for(const serv of servers){
-        htmlString += `<button class="serverListing" servid="${serv.rawServer.id}" ${serv.rawServer.id === giaSel ? 'selected' : ''}>
+        const isCustom = serv.rawServer.customInstance === true
+        const safeName = escapeInstanceHtml(serv.rawServer.name)
+        const safeDesc = escapeInstanceHtml(serv.rawServer.description || (isCustom ? Lang.queryJS('overlay.customInstance.emptyDescription') : ''))
+        htmlString += `<div class="serverListing" role="button" tabindex="0" servid="${serv.rawServer.id}" ${serv.rawServer.id === giaSel ? 'selected' : ''}>
             <img class="serverListingImg" src="${serv.rawServer.icon}"/>
             <div class="serverListingDetails">
-                <span class="serverListingName">${serv.rawServer.name}</span>
-                <span class="serverListingDescription">${serv.rawServer.description}</span>
+                <span class="serverListingName">${safeName}</span>
+                <span class="serverListingDescription">${safeDesc}</span>
                 <div class="serverListingInfo">
                     <div class="serverListingVersion">${serv.rawServer.minecraftVersion}</div>
-                    <div class="serverListingRevision">${serv.rawServer.version}</div>
+                    ${isCustom
+                        ? `<div class="serverListingCustomBadge">${Lang.queryJS('settings.serverListing.customInstance')}</div>`
+                        : `<div class="serverListingRevision">${serv.rawServer.version}</div>`}
                     ${serv.rawServer.mainServer ? `<div class="serverListingStarWrapper">
                         <svg id="Layer_1" viewBox="0 0 107.45 104.74" width="20px" height="20px">
                             <defs>
@@ -293,7 +416,19 @@ async function populateServerListings(){
                     </div>` : ''}
                 </div>
             </div>
-        </button>`
+            ${isCustom ? `<div class="serverListingActions">
+                <button type="button" class="serverListingActionBtn" data-action="open" data-inst-id="${serv.rawServer.id}" title="${Lang.queryJS('overlay.customInstance.openFolderTitle')}">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    </svg>
+                </button>
+                <button type="button" class="serverListingActionBtn serverListingDeleteBtn" data-action="delete" data-inst-id="${serv.rawServer.id}" title="${Lang.queryJS('overlay.customInstance.deleteTitle')}">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>
+                    </svg>
+                </button>
+            </div>` : ''}
+        </div>`
     }
     document.getElementById('serverSelectListScrollable').innerHTML = htmlString
 

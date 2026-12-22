@@ -42,9 +42,18 @@ loginWithOffline = "Jogar Offline (Não-Original)"
 cancelButton = "Cancelar"
 
 [ejs.overlay]
-serverSelectHeader = "Available Servers"
+serverSelectHeader = "Servers & Instances"
+serverSelectCreate = "+ New Empty Instance"
 serverSelectConfirm = "Select"
 serverSelectCancel = "Cancel"
+createInstanceHeader = "Create Custom Instance"
+createInstanceDesc = "Creates an empty Forge instance (0 mods) where you can add your own mods."
+createInstanceNameLabel = "Instance Name *"
+createInstanceNamePlaceholder = "e.g. My Modpack"
+createInstanceDescLabel = "Description (optional)"
+createInstanceDescPlaceholder = "Personal empty instance"
+createInstanceSubmit = "Create Instance"
+createInstanceCancel = "Back"
 accountSelectHeader = "Select an Account"
 accountSelectConfirm = "Select"
 accountSelectCancel = "Cancel"
@@ -175,6 +184,8 @@ loading = "Loading.."
 server = "SERVER"
 offline = "OFFLINE"
 players = "PLAYERS"
+customInstance = "INSTANCE"
+localReady = "CUSTOM"
 
 [js.landing.systemScan]
 checking = "Checking system info.."
@@ -224,6 +235,15 @@ joined = "Exploring the Realm!"
 [js.overlay]
 dismiss = "Dismiss"
 
+[js.overlay.customInstance]
+nameRequired = "* Please enter an instance name."
+emptyDescription = "Empty custom instance (add your own mods)"
+openFolderTitle = "Open instance folder"
+deleteTitle = "Delete Instance"
+deleteDesc = "Are you sure you want to delete <strong>{name}</strong> and all of its files? The default SteelPact instance will not be affected."
+deleteConfirm = "Delete"
+deleteCancel = "Cancel"
+
 [js.settings.fileSelectors]
 executables = "Executables"
 allFiles = "All Files"
@@ -267,6 +287,7 @@ okButton = "Okay"
 
 [js.settings.serverListing]
 mainServer = "Main Server"
+customInstance = "Custom"
 
 [js.settings.java]
 selectedJava = "Selected: Java {version} ({vendor})"
