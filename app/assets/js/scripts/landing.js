@@ -675,6 +675,8 @@ async function dlAsync(login = true) {
 // DOM Cache
 const newsContent                   = document.getElementById('newsContent')
 const newsArticleTitle              = document.getElementById('newsArticleTitle')
+const newsArticleVersionWrapper     = document.getElementById('newsArticleVersionWrapper')
+const newsArticleVersion            = document.getElementById('newsArticleVersion')
 const newsArticleDate               = document.getElementById('newsArticleDate')
 const newsArticleAuthor             = document.getElementById('newsArticleAuthor')
 const newsArticleComments           = document.getElementById('newsArticleComments')
@@ -969,10 +971,24 @@ document.addEventListener('keydown', (e) => {
 function displayArticle(articleObject, index){
     newsArticleTitle.innerHTML = articleObject.title
     newsArticleTitle.href = articleObject.link
-    newsArticleAuthor.innerHTML = 'by ' + articleObject.author
+    if(articleObject.version){
+        newsArticleVersion.textContent = articleObject.version
+        newsArticleVersionWrapper.style.display = 'flex'
+    } else {
+        newsArticleVersion.textContent = ''
+        newsArticleVersionWrapper.style.display = 'none'
+    }
+    newsArticleAuthor.innerHTML = articleObject.author ? ('por ' + articleObject.author) : ''
+    newsArticleAuthor.style.display = articleObject.author ? 'inline-block' : 'none'
     newsArticleDate.innerHTML = articleObject.date
-    newsArticleComments.innerHTML = articleObject.comments
-    newsArticleComments.href = articleObject.commentsLink
+    if(articleObject.comments != null){
+        newsArticleComments.innerHTML = articleObject.comments
+        newsArticleComments.href = articleObject.commentsLink
+        newsArticleComments.style.display = 'inline-block'
+    } else {
+        newsArticleComments.innerHTML = ''
+        newsArticleComments.style.display = 'none'
+    }
     newsArticleContentScrollable.innerHTML = '<div id="newsArticleContentWrapper"><div class="newsArticleSpacerTop"></div>' + articleObject.content + '<div class="newsArticleSpacerBot"></div></div>'
     Array.from(newsArticleContentScrollable.getElementsByClassName('bbCodeSpoilerButton')).forEach(v => {
         v.onclick = () => {
@@ -1002,6 +1018,7 @@ async function loadNews(){
         const newsHost = new URL(newsFeed).origin + '/'
         $.ajax({
             url: newsFeed,
+            cache: false,
             success: (data) => {
                 const items = $(data).find('item')
                 const articles = []
@@ -1010,30 +1027,38 @@ async function loadNews(){
                 // JQuery Element
                     const el = $(items[i])
 
-                    // Resolve date.
-                    const date = new Date(el.find('pubDate').text()).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric'})
+                    // Resolve date and time in pt-BR.
+                    const rawDate = el.find('pubDate').text()
+                    const parsedDate = new Date(rawDate)
+                    const date = Number.isNaN(parsedDate.getTime())
+                        ? rawDate
+                        : parsedDate.toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})
 
-                    // Resolve comments.
-                    let comments = el.find('slash\\:comments').text() || '0'
-                    comments = comments + ' Comment' + (comments === '1' ? '' : 's')
+                    // Resolve comments only when present in the feed.
+                    const rawComments = el.find('slash\\:comments').text().trim()
+                    const comments = rawComments
+                        ? (rawComments + ' comentário' + (rawComments === '1' ? '' : 's'))
+                        : null
 
-                    // Fix relative links in content.
-                    let content = el.find('content\\:encoded').text()
+                    // Resolve content (prefer content:encoded, fall back to description).
+                    let content = el.find('content\\:encoded').text() || el.find('description').text() || ''
                     let regex = /src="(?!http:\/\/|https:\/\/)(.+?)"/g
                     let matches
                     while((matches = regex.exec(content))){
                         content = content.replace(`"${matches[1]}"`, `"${newsHost + matches[1]}"`)
                     }
 
-                    let link   = el.find('link').text()
-                    let title  = el.find('title').text()
-                    let author = el.find('dc\\:creator').text()
+                    let link    = el.find('link').text()
+                    let title   = el.find('title').text()
+                    let author  = el.find('dc\\:creator').text()
+                    let version = el.find('category').first().text().trim()
 
                     // Generate article.
                     articles.push(
                         {
                             link,
                             title,
+                            version,
                             date,
                             author,
                             content,
@@ -1046,7 +1071,7 @@ async function loadNews(){
                     articles
                 })
             },
-            timeout: 2500
+            timeout: 5000
         }).catch(err => {
             resolve({
                 articles: null

@@ -2615,14 +2615,16 @@ input:checked + .toggleSwitchSlider:before {
     flex-direction: column;
 }
 
-/* Date and author wrappers. */
+/* Date, version and author wrappers. */
+#newsArticleVersionWrapper,
 #newsArticleDateWrapper,
 #newsArticleAuthorWrapper {
     display: flex;
     justify-content: flex-end;
 }
 
-/* Date and author shared styles. */
+/* Date, version and author shared styles. */
+#newsArticleVersion,
 #newsArticleDate,
 #newsArticleAuthor {
     display: inline-block;
@@ -2630,6 +2632,13 @@ input:checked + .toggleSwitchSlider:before {
     padding: 0px 5px;
     font-weight: bold;
     border-radius: 2px;
+}
+
+/* Version styles. */
+#newsArticleVersion {
+    background: #2f6da3;
+    color: white;
+    margin-top: 5px;
 }
 
 /* Date styles. */
@@ -2733,6 +2742,25 @@ input:checked + .toggleSwitchSlider:before {
 
 #newsArticleContentWrapper {
     width: 80%;
+}
+#newsArticleContentWrapper h3 {
+    margin: 10px 0px 6px 0px;
+    font-size: 13px;
+    color: #ffffff;
+}
+#newsArticleContentWrapper ul {
+    margin: 4px 0px 10px 18px;
+    padding: 0px;
+}
+#newsArticleContentWrapper li {
+    margin: 4px 0px;
+    line-height: 1.45;
+}
+#newsArticleContentWrapper code {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-size: 11px;
 }
 
 .newsArticleSpacerTop {
