@@ -466,6 +466,12 @@ async function dlAsync(login = true) {
     try {
         distro = await DistroAPI.refreshDistributionOrFallback()
         onDistroRefresh(distro)
+        const activeServ = distro.getServerById(ConfigManager.getSelectedServer())
+        if(activeServ != null && !activeServ.rawServer.customInstance){
+            baselineModpackSignature = computeModpackSignature(activeServ.rawServer)
+            lastNotifiedModpackSignature = baselineModpackSignature
+            hideModpackUpdateNotice(true)
+        }
     } catch(err) {
         loggerLaunchSuite.error('Unable to refresh distribution index.', err)
         showLaunchFailure(Lang.queryJS('landing.dlAsync.fatalError'), Lang.queryJS('landing.dlAsync.unableToLoadDistributionIndex'))
@@ -752,6 +758,7 @@ document.getElementById('newsButton').onclick = () => {
             ConfigManager.setNewsCacheDismissed(true)
             ConfigManager.save()
         }
+        checkLiveUpdates({ forceNews: true })
     }
     slide_(!newsActive)
     newsActive = !newsActive
@@ -759,6 +766,178 @@ document.getElementById('newsButton').onclick = () => {
 
 // Array to store article meta.
 let newsArr = null
+let lastNewsFeedSignature = null
+let newsRefreshInFlight = false
+
+// Live update monitoring state (no restart required).
+const LIVE_UPDATE_INTERVAL_MS = 60 * 1000
+const LIVE_FOCUS_THROTTLE_MS = 15 * 1000
+let liveUpdateTimer = null
+let liveCheckInFlight = false
+let lastLiveCheckAt = 0
+let baselineModpackSignature = null
+let lastNotifiedModpackSignature = null
+
+function collectModuleHashes(modules, out){
+    if(!Array.isArray(modules)){
+        return
+    }
+    for(const mdl of modules){
+        if(!mdl || !mdl.id){
+            continue
+        }
+        const required = mdl.required == null || mdl.required.value !== false
+        if(required){
+            const size = mdl.artifact && mdl.artifact.size != null ? mdl.artifact.size : ''
+            const md5 = mdl.artifact && mdl.artifact.MD5 ? String(mdl.artifact.MD5).toLowerCase() : ''
+            out.push(mdl.id + '|' + size + '|' + md5)
+        }
+        if(Array.isArray(mdl.subModules) && mdl.subModules.length > 0){
+            collectModuleHashes(mdl.subModules, out)
+        }
+    }
+}
+
+function computeModpackSignature(rawServer){
+    if(!rawServer){
+        return null
+    }
+    const items = []
+    collectModuleHashes(rawServer.modules, items)
+    items.sort()
+    const version = rawServer.version != null ? String(rawServer.version) : ''
+    return version + '::' + items.join(';')
+}
+
+function showModpackUpdateNotice(version){
+    const banner = document.getElementById('modpackUpdateBanner')
+    const title = document.getElementById('modpackUpdateTitle')
+    const launchBtn = document.getElementById('launch_button')
+    if(title){
+        title.textContent = version
+            ? 'Nova atualização do modpack disponível (v' + version + ')'
+            : 'Nova atualização do modpack disponível'
+    }
+    if(launchBtn){
+        launchBtn.setAttribute('data-modpack-update', 'true')
+    }
+    if(banner){
+        $(banner).stop(true, true).fadeIn(220)
+    }
+}
+
+function hideModpackUpdateNotice(clearLaunchHighlight){
+    const banner = document.getElementById('modpackUpdateBanner')
+    if(banner){
+        $(banner).stop(true, true).fadeOut(180)
+    }
+    if(clearLaunchHighlight){
+        const launchBtn = document.getElementById('launch_button')
+        if(launchBtn){
+            launchBtn.removeAttribute('data-modpack-update')
+        }
+    }
+}
+
+const modpackUpdateNewsBtn = document.getElementById('modpackUpdateNewsBtn')
+if(modpackUpdateNewsBtn){
+    modpackUpdateNewsBtn.onclick = () => {
+        hideModpackUpdateNotice(false)
+        if(!newsActive){
+            document.getElementById('newsButton').click()
+        } else {
+            checkLiveUpdates({ forceNews: true })
+        }
+    }
+}
+const modpackUpdateCloseBtn = document.getElementById('modpackUpdateCloseBtn')
+if(modpackUpdateCloseBtn){
+    modpackUpdateCloseBtn.onclick = () => {
+        hideModpackUpdateNotice(false)
+    }
+}
+
+async function checkLiveUpdates(options){
+    const opts = options || {}
+    const forceNews = opts.forceNews === true
+    const now = Date.now()
+    if(liveCheckInFlight){
+        if(forceNews){
+            await initNews({ silent: true })
+        }
+        return
+    }
+    if(!forceNews && now - lastLiveCheckAt < 5000){
+        return
+    }
+    liveCheckInFlight = true
+    lastLiveCheckAt = now
+    try {
+        // 1. Live distribution check (cache-busted so GitHub Pages updates appear immediately)
+        if(typeof DistroAPI.fetchRemoteDistributionNoCache === 'function'){
+            const selectedId = ConfigManager.getSelectedServer()
+            let currentDistro = null
+            try {
+                currentDistro = await DistroAPI.getDistribution()
+            } catch(_err){
+                currentDistro = null
+            }
+            const currentServ = currentDistro ? currentDistro.getServerById(selectedId) : null
+            const rawLocal = currentServ && !currentServ.rawServer.customInstance ? currentServ.rawServer : null
+            if(baselineModpackSignature == null && rawLocal != null){
+                baselineModpackSignature = computeModpackSignature(rawLocal)
+            }
+
+            try {
+                const remoteRaw = await DistroAPI.fetchRemoteDistributionNoCache()
+                const remoteServ = remoteRaw.servers.find(s => s && s.id === selectedId) || remoteRaw.servers[0]
+                if(remoteServ && !remoteServ.customInstance){
+                    const remoteSig = computeModpackSignature(remoteServ)
+                    if(baselineModpackSignature == null){
+                        baselineModpackSignature = remoteSig
+                    } else if(remoteSig && remoteSig !== baselineModpackSignature){
+                        const updatedDistro = await DistroAPI.applyRemoteDistribution(remoteRaw)
+                        if(typeof syncModConfigurations === 'function'){
+                            syncModConfigurations(updatedDistro)
+                        }
+                        if(lastNotifiedModpackSignature !== remoteSig){
+                            lastNotifiedModpackSignature = remoteSig
+                            loggerLanding.info('Live modpack update detected:', remoteServ.version)
+                            showModpackUpdateNotice(remoteServ.version)
+                            await initNews({ silent: true, forceAlert: true })
+                            return
+                        }
+                    }
+                }
+            } catch(err){
+                loggerLanding.debug('Live distribution check skipped:', err.message)
+            }
+        }
+
+        // 2. Live news check
+        await initNews({ silent: true })
+    } finally {
+        liveCheckInFlight = false
+    }
+}
+
+function startLiveContentMonitor(){
+    if(liveUpdateTimer != null){
+        return
+    }
+    liveUpdateTimer = setInterval(() => {
+        checkLiveUpdates()
+    }, LIVE_UPDATE_INTERVAL_MS)
+    window.addEventListener('focus', () => {
+        if(Date.now() - lastLiveCheckAt >= LIVE_FOCUS_THROTTLE_MS){
+            checkLiveUpdates()
+        }
+    })
+    setTimeout(() => {
+        checkLiveUpdates()
+    }, 3000)
+}
+startLiveContentMonitor()
 
 // News load animation listener.
 let newsLoadingListener = null
@@ -849,93 +1028,120 @@ async function digestMessage(str) {
  * @returns {Promise.<void>} A promise which resolves when the news
  * content has finished loading and transitioning.
  */
-async function initNews(){
-
-    setNewsLoading(true)
-
-    const news = await loadNews()
-
-    newsArr = news?.articles || null
-
-    if(newsArr == null){
-        // News Loading Failed
-        setNewsLoading(false)
-
-        await $('#newsErrorLoading').fadeOut(250).promise()
-        await $('#newsErrorFailed').fadeIn(250).promise()
-
-    } else if(newsArr.length === 0) {
-        // No News Articles
-        setNewsLoading(false)
-
-        ConfigManager.setNewsCache({
-            date: null,
-            content: null,
-            dismissed: false
-        })
-        ConfigManager.save()
-
-        await $('#newsErrorLoading').fadeOut(250).promise()
-        await $('#newsErrorNone').fadeIn(250).promise()
-    } else {
-        // Success
-        setNewsLoading(false)
-
-        const lN = newsArr[0]
-        const cached = ConfigManager.getNewsCache()
-        let newHash = await digestMessage(lN.content)
-        let newDate = new Date(lN.date)
-        let isNew = false
-
-        if(cached.date != null && cached.content != null){
-
-            if(new Date(cached.date) >= newDate){
-
-                // Compare Content
-                if(cached.content !== newHash){
-                    isNew = true
-                    showNewsAlert()
-                } else {
-                    if(!cached.dismissed){
-                        isNew = true
-                        showNewsAlert()
-                    }
-                }
-
-            } else {
-                isNew = true
-                showNewsAlert()
-            }
-
-        } else {
-            isNew = true
-            showNewsAlert()
+async function initNews(options){
+    const opts = options || {}
+    const silent = opts.silent === true
+    const forceAlert = opts.forceAlert === true
+    if(newsRefreshInFlight){
+        return
+    }
+    newsRefreshInFlight = true
+    try {
+        if(!silent){
+            setNewsLoading(true)
         }
 
-        if(isNew){
+        const news = await loadNews()
+        const fetchedArticles = news?.articles || null
+
+        if(fetchedArticles == null){
+            if(!silent){
+                newsArr = null
+                setNewsLoading(false)
+                await $('#newsErrorLoading').fadeOut(250).promise()
+                await $('#newsErrorFailed').fadeIn(250).promise()
+            }
+            return
+        }
+
+        if(fetchedArticles.length === 0){
+            newsArr = []
+            lastNewsFeedSignature = 'empty'
+            if(!silent){
+                setNewsLoading(false)
+            }
             ConfigManager.setNewsCache({
-                date: newDate.getTime(),
-                content: newHash,
+                date: null,
+                content: null,
                 dismissed: false
+            })
+            ConfigManager.save()
+            if(!silent){
+                await $('#newsErrorLoading').fadeOut(250).promise()
+                await $('#newsErrorNone').fadeIn(250).promise()
+            }
+            return
+        }
+
+        const lN = fetchedArticles[0]
+        const newHash = await digestMessage((lN.title || '') + '|' + (lN.version || '') + '|' + (lN.content || ''))
+        const feedSig = fetchedArticles.length + ':' + newHash
+        const unchanged = lastNewsFeedSignature != null && feedSig === lastNewsFeedSignature
+
+        if(silent && unchanged){
+            if(forceAlert){
+                showNewsAlert()
+            }
+            return
+        }
+
+        const currentIndex = parseInt(newsContent.getAttribute('article'))
+        newsArr = fetchedArticles
+        lastNewsFeedSignature = feedSig
+
+        if(!silent){
+            setNewsLoading(false)
+        }
+
+        const cached = ConfigManager.getNewsCache()
+        const newTimestamp = lN.rawTimestamp != null ? lN.rawTimestamp : null
+        let isNew = forceAlert
+
+        if(cached.date != null && cached.content != null){
+            const cachedTs = typeof cached.date === 'number' ? cached.date : new Date(cached.date).getTime()
+            if(newTimestamp != null && !Number.isNaN(cachedTs) && newTimestamp > cachedTs){
+                isNew = true
+            } else if(cached.content !== newHash){
+                isNew = true
+            } else if(!cached.dismissed){
+                isNew = true
+            }
+        } else {
+            isNew = true
+        }
+
+        if(isNew && !(silent && unchanged && cached.dismissed)){
+            if(!newsActive){
+                showNewsAlert()
+            }
+            ConfigManager.setNewsCache({
+                date: newTimestamp != null ? newTimestamp : Date.now(),
+                content: newHash,
+                dismissed: newsActive
             })
             ConfigManager.save()
         }
 
         const switchHandler = (forward) => {
-            let cArt = parseInt(newsContent.getAttribute('article'))
-            let nxtArt = forward ? (cArt >= newsArr.length-1 ? 0 : cArt + 1) : (cArt <= 0 ? newsArr.length-1 : cArt - 1)
-    
+            const cArt = parseInt(newsContent.getAttribute('article'))
+            const nxtArt = forward ? (cArt >= newsArr.length-1 ? 0 : cArt + 1) : (cArt <= 0 ? newsArr.length-1 : cArt - 1)
             displayArticle(newsArr[nxtArt], nxtArt+1)
         }
 
         document.getElementById('newsNavigateRight').onclick = () => { switchHandler(true) }
         document.getElementById('newsNavigateLeft').onclick = () => { switchHandler(false) }
-        await $('#newsErrorContainer').fadeOut(250).promise()
-        displayArticle(newsArr[0], 1)
-        await $('#newsContent').fadeIn(250).promise()
+
+        if(!silent || !newsActive || Number.isNaN(currentIndex) || currentIndex <= 0){
+            await $('#newsErrorContainer').fadeOut(silent ? 100 : 250).promise()
+            displayArticle(newsArr[0], 1)
+            await $('#newsContent').fadeIn(silent ? 100 : 250).promise()
+        } else {
+            const safeIdx = Math.min(currentIndex, newsArr.length - 1)
+            newsNavigationStatus.innerHTML = Lang.query('ejs.landing.newsNavigationStatus', {currentPage: safeIdx + 1, totalPages: newsArr.length})
+        }
+    } finally {
+        newsRefreshInFlight = false
     }
-
-
 }
 
 /**
@@ -1030,7 +1236,8 @@ async function loadNews(){
                     // Resolve date and time in pt-BR.
                     const rawDate = el.find('pubDate').text()
                     const parsedDate = new Date(rawDate)
-                    const date = Number.isNaN(parsedDate.getTime())
+                    const rawTimestamp = Number.isNaN(parsedDate.getTime()) ? null : parsedDate.getTime()
+                    const date = rawTimestamp == null
                         ? rawDate
                         : parsedDate.toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})
 
@@ -1060,6 +1267,7 @@ async function loadNews(){
                             title,
                             version,
                             date,
+                            rawTimestamp,
                             author,
                             content,
                             comments,

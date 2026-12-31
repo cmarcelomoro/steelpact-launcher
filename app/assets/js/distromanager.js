@@ -1,3 +1,4 @@
+const got = require('got')
 const { DistributionAPI, HeliosDistribution } = require('helios-core/common')
 
 const ConfigManager = require('./configmanager')
@@ -52,6 +53,29 @@ api.refreshDistributionOrFallback = async function () {
         return api.distribution
     }
     return await applyCustomInstancesToApi(refreshed.rawDistribution)
+}
+
+api.fetchRemoteDistributionNoCache = async function () {
+    const sep = exports.REMOTE_DISTRO_URL.includes('?') ? '&' : '?'
+    const url = exports.REMOTE_DISTRO_URL + sep + 't=' + Date.now()
+    const res = await got(url, {
+        responseType: 'json',
+        timeout: 8000,
+        retry: 0,
+        headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+        }
+    })
+    const raw = res.body
+    if (!raw || !Array.isArray(raw.servers)) {
+        throw new Error('Invalid remote distribution payload')
+    }
+    return raw
+}
+
+api.applyRemoteDistribution = async function (raw) {
+    return await applyCustomInstancesToApi(raw)
 }
 
 api.rebuildWithCustomInstances = async function () {
