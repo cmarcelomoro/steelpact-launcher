@@ -1,13 +1,13 @@
 {
   "name": "steelpact-launcher",
-  "version": "1.0.13",
+  "version": "1.1.0",
   "productName": "SteelPact",
   "description": "Launcher Oficial do SteelPact - Soberania e Guerra",
-  "author": "Daniel Scalzi (https://github.com/dscalzi/)",
+  "author": "SteelPact Team",
   "license": "UNLICENSED",
-  "homepage": "https://github.com/dscalzi/HeliosLauncher",
+  "homepage": "https://github.com/cmarcelomoro/steelpact-launcher",
   "bugs": {
-    "url": "https://github.com/dscalzi/HeliosLauncher/issues"
+    "url": "https://github.com/cmarcelomoro/steelpact-launcher/issues"
   },
   "private": true,
   "main": "index.js",

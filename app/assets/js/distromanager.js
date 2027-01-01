@@ -4,8 +4,6 @@ const { DistributionAPI, HeliosDistribution } = require('helios-core/common')
 const ConfigManager = require('./configmanager')
 const CustomInstanceManager = require('./custominstancemanager')
 
-// Old WesterosCraft url.
-// exports.REMOTE_DISTRO_URL = 'http://mc.westeroscraft.com/WesterosCraftLauncher/distribution.json'
 exports.REMOTE_DISTRO_URL = 'https://cmarcelomoro.github.io/steelpact-distro/distribution.json'
 
 const api = new DistributionAPI(
